@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arcana Arena — Jogos Vorazes dos Bruxos</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; font-family: 'Segoe UI', system-ui, sans-serif; }
+  #game { position: fixed; inset: 0; }
+  canvas { display: block; }
+  #hud { position: fixed; inset: 0; pointer-events: none; color: #fff; display: none; }
+  .panel { background: rgba(10,14,30,.72); border: 1px solid rgba(255,220,130,.35); border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,.45); }
+  #status { position: absolute; left: 16px; bottom: 16px; padding: 12px 14px; width: 300px; }
+  .barrow { display: flex; align-items: center; gap: 8px; margin: 5px 0; }
+  .barlabel { width: 34px; font-size: 12px; font-weight: 700; text-shadow: 0 1px 2px #000; }
+  .bar { flex: 1; height: 14px; background: rgba(0,0,0,.55); border-radius: 7px; overflow: hidden; border: 1px solid rgba(255,255,255,.18); }
+  .bar > div { height: 100%; border-radius: 7px; transition: width .18s ease; }
+  #hpFill { background: linear-gradient(90deg,#ff3b3b,#ff7b5c); width: 100%; }
+  #mpFill { background: linear-gradient(90deg,#3b6bff,#6cd0ff); width: 100%; }
+  #xpFill { background: linear-gradient(90deg,#ffb400,#ffe45c); width: 0%; }
+  #statLine { font-size: 13px; margin-top: 6px; display: flex; justify-content: space-between; text-shadow: 0 1px 2px #000; }
+  #statLine b { color: #ffd76a; }
+  #hotbar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 8px; }
+  .slot { width: 118px; padding: 7px 8px; text-align: center; background: rgba(10,14,30,.72); border: 1px solid rgba(255,220,130,.35); border-radius: 9px; }
+  .slot .key { font-size: 11px; color: #ffd76a; font-weight: 700; }
+  .slot .nm { font-size: 12px; font-weight: 600; }
+  .slot .cost { font-size: 10px; color: #7fc4ff; }
+  .slot.cooldown { opacity: .35; }
+  #log { position: absolute; left: 16px; top: 16px; width: 360px; max-height: 220px; overflow: hidden; display: flex; flex-direction: column; gap: 4px; }
+  .msg { background: rgba(10,14,30,.65); border-left: 3px solid #ffd76a; padding: 5px 9px; border-radius: 6px; font-size: 13px; }
+  .msg.big { border-left-color: #ff5c5c; font-weight: 700; }
+  #arenaInfo { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); padding: 10px 22px; text-align: center; display: none; }
+  #arenaInfo .big { font-size: 20px; font-weight: 800; color: #ff6b6b; letter-spacing: 1px; }
+  #arenaInfo .sub { font-size: 13px; color: #ffd76a; margin-top: 2px; }
+  #prompt { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); padding: 8px 18px; font-size: 15px; display: none; }
+  #prompt b { color: #ffd76a; }
+  #crosshair { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: rgba(255,255,255,.8); box-shadow: 0 0 6px rgba(255,255,255,.8); }
+  #clickHint { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.35); font-size: 20px; letter-spacing: 1px; }
+  .overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(20,10,45,.92), rgba(5,3,12,.98)); color: #fff; text-align: center; }
+  .panelCard { max-width: 720px; padding: 40px 48px; border: 1px solid rgba(255,215,106,.4); border-radius: 18px; background: rgba(15,10,35,.75); box-shadow: 0 0 60px rgba(120,60,255,.25); }
+  .gameTitle { font-size: 44px; font-weight: 900; letter-spacing: 2px; background: linear-gradient(90deg,#ffd76a,#ff8a5c,#c77dff); -webkit-background-clip: text; background-clip: text; color: transparent; margin-bottom: 6px; }
+  .subtitle { color: #c9b8ff; font-size: 15px; margin-bottom: 20px; }
+  .story { font-size: 14px; line-height: 1.6; color: #d8d2ea; margin-bottom: 20px; text-align: left; }
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 24px; font-size: 13px; text-align: left; margin-bottom: 24px; color: #cfc8e6; }
+  .controls b { color: #ffd76a; }
+  .bigBtn { pointer-events: auto; cursor: pointer; font-size: 18px; font-weight: 800; letter-spacing: 1px; padding: 14px 42px; border: none; border-radius: 12px; color: #1a1030; background: linear-gradient(90deg,#ffd76a,#ffb45c); box-shadow: 0 6px 24px rgba(255,180,90,.4); transition: transform .12s; }
+  .bigBtn:hover { transform: scale(1.05); }
+  #deathScreen { display: none; }
+  #deathScreen .gameTitle { background: linear-gradient(90deg,#ff5c5c,#ff9a5c); -webkit-background-clip: text; background-clip: text; }
+  #victoryScreen { display: none; }
+  #victoryScreen .gameTitle { background: linear-gradient(90deg,#ffd76a,#fff3b0); -webkit-background-clip: text; background-clip: text; }
+</style>
+</head>
+<body>
+<div id="game"></div>
+
+<div id="hud">
+  <div id="log"></div>
+  <div id="arenaInfo" class="panel">
+    <div class="big">🔥 JOGOS VORAZES 🔥</div>
+    <div class="sub" id="arenaSub">Vivos: 8 · Zona: 95m</div>
+  </div>
+  <div id="status" class="panel">
+    <div class="barrow"><span class="barlabel">HP</span><div class="bar"><div id="hpFill"></div></div></div>
+    <div class="barrow"><span class="barlabel">MP</span><div class="bar"><div id="mpFill"></div></div></div>
+    <div class="barrow"><span class="barlabel">XP</span><div class="bar"><div id="xpFill"></div></div></div>
+    <div id="statLine">
+      <span>Nível <b id="lvlTxt">1</b></span>
+      <span>🪙 <b id="goldTxt">0</b></span>
+      <span>🧪 <b id="potTxt">1</b></span>
+    </div>
+  </div>
+  <div id="hotbar">
+    <div class="slot" id="slot1"><div class="key">1</div><div class="nm">🔥 Incendio</div><div class="cost">15 MP</div></div>
+    <div class="slot" id="slot2"><div class="key">2</div><div class="nm">❄️ Glacius</div><div class="cost">20 MP</div></div>
+    <div class="slot" id="slot3"><div class="key">3</div><div class="nm">🛡️ Protego</div><div class="cost">30 MP</div></div>
+    <div class="slot" id="slot4"><div class="key">4</div><div class="nm">💚 Episkey</div><div class="cost">25 MP</div></div>
+    <div class="slot" id="slotQ"><div class="key">Q</div><div class="nm">🧪 Poção</div><div class="cost">+50 HP</div></div>
+    <div class="slot" id="slotF"><div class="key">F / Clique</div><div class="nm">⚔️ Ataque</div><div class="cost">—</div></div>
+  </div>
+  <div id="prompt" class="panel"></div>
+  <div id="crosshair"></div>
+  <div id="clickHint">🖱️ Clique para continuar</div>
+</div>
+
+<div id="introScreen" class="overlay">
+  <div class="panelCard">
+    <div class="gameTitle">⚡ ARCANA ARENA ⚡</div>
+    <div class="subtitle">Jogos Vorazes dos Bruxos — RPG de Aventura em Terceira Pessoa</div>
+    <div class="story">
+      Você é um jovem bruxo escolhido como <b>tributo</b> para os Jogos Vorazes Arcanos.
+      Antes da batalha final, explore livremente o <b>Vale de Arcadia</b>: derrote slimes para ganhar
+      experiência, compre poções com o mercador, abra baús escondidos e domine as magias proibidas.<br><br>
+      Quando estiver pronto, entre no <b>Portal da Arena</b> (roxo, perto do vilarejo) e enfrente 7 tributos
+      em uma arena que encolhe. <i>Sobreviva... e a coroa é sua.</i>
+    </div>
+    <div class="controls">
+      <div><b>W A S D</b> — Mover</div><div><b>Mouse</b> — Girar câmera</div>
+      <div><b>Shift</b> — Correr</div><div><b>Espaço</b> — Pular</div>
+      <div><b>F / Clique</b> — Ataque físico</div><div><b>1</b> — Incendio (bola de fogo)</div>
+      <div><b>2</b> — Glacius (congelar)</div><div><b>3</b> — Protego (escudo)</div>
+      <div><b>4</b> — Episkey (curar)</div><div><b>Q</b> — Beber poção</div>
+      <div><b>E</b> — Interagir</div><div><b>ESC</b> — Soltar o mouse</div>
+    </div>
+    <button class="bigBtn" id="startBtn">⚡ ENTRAR NO MUNDO ⚡</button>
+  </div>
+</div>
+
+<div id="deathScreen" class="overlay">
+  <div class="panelCard">
+    <div class="gameTitle">💀 VOCÊ CAIU 💀</div>
+    <div class="subtitle" id="deathMsg">As sombras te levaram...</div>
+    <div class="story" style="text-align:center">Retornando ao Vale de Arcadia em alguns instantes...</div>
+  </div>
+</div>
+
+<div id="victoryScreen" class="overlay">
+  <div class="panelCard">
+    <div class="gameTitle">👑 VICTOR! 👑</div>
+    <div class="subtitle">Você sobreviveu aos Jogos Vorazes Arcanos!</div>
+    <div class="story" style="text-align:center">+300 XP &nbsp;•&nbsp; +100 moedas de ouro &nbsp;•&nbsp; +3 poções<br>Retornando ao Vale de Arcadia em glória...</div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js"></script>
+<script>
+(function () {
+'use strict';
+// ============================================================
+//  RENDERER / CENA / CAMERA / LUZES
+// ============================================================
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87b8e8);
+scene.fog = new THREE.Fog(0x87b8e8, 60, 320);
+
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 1200);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.getElementById('game').appendChild(renderer.domElement);
+
+window.addEventListener('resize', function () {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+const hemi = new THREE.HemisphereLight(0xbfd9ff, 0x5a7a4a, 0.9);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff2d0, 1.4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.near = 10;
+sun.shadow.camera.far = 300;
+sun.shadow.camera.left = -70; sun.shadow.camera.right = 70;
+sun.shadow.camera.top = 70; sun.shadow.camera.bottom = -70;
+scene.add(sun);
+scene.add(sun.target);
+
+// ============================================================
+//  AUDIO (WebAudio, sem arquivos externos)
+// ============================================================
+let audioCtx = null;
+function sfx(freq, dur, type, vol, slideTo) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || 'sine'; o.frequency.value = freq;
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + dur);
+    g.gain.value = vol || 0.15;
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch (e) { /* sem audio */ }
+}
+function sfxCast() { sfx(700, 0.25, 'sawtooth', 0.08, 180); }
+function sfxHit() { sfx(160, 0.12, 'square', 0.12, 80); }
+function sfxHurt() { sfx(220, 0.2, 'sawtooth', 0.12, 90); }
+function sfxPick() { sfx(660, 0.1, 'sine', 0.12); setTimeout(function () { sfx(990, 0.15, 'sine', 0.12); }, 90); }
+function sfxLevel() { [523, 659, 784, 1046].forEach(function (f, i) { setTimeout(function () { sfx(f, 0.18, 'triangle', 0.14); }, i * 110); }); }
+function sfxHeal() { sfx(523, 0.15, 'sine', 0.1); setTimeout(function () { sfx(784, 0.2, 'sine', 0.1); }, 120); }
+
+// ============================================================
+//  TERRENO / MUNDO
+// ============================================================
+const WORLD_RADIUS = 200;
+const ARENA_OFFSET = new THREE.Vector3(1000, 0, 0);
+
+function terrainHeight(x, z) {
+  const d = Math.hypot(x, z);
+  let h = Math.sin(x * 0.045) * Math.cos(z * 0.045) * 3
+        + Math.sin(x * 0.013 + z * 0.021) * 5
+        + Math.cos(x * 0.02 - z * 0.03) * 2;
+  const flat = Math.min(1, Math.max(0, (d - 22) / 45));
+  return h * flat;
+}
+
+(function buildTerrain() {
+  const geo = new THREE.PlaneGeometry(460, 460, 120, 120);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  const colors = [];
+  const c1 = new THREE.Color(0x6fae4e), c2 = new THREE.Color(0x4d8a3a), c3 = new THREE.Color(0x8a9a55);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i);
+    const y = terrainHeight(x, z);
+    pos.setY(i, y);
+    const t = (Math.sin(x * 0.11) * Math.cos(z * 0.13) + 1) / 2;
+    const c = c1.clone().lerp(c2, t).lerp(c3, Math.max(0, y / 12) * 0.5);
+    colors.push(c.r, c.g, c.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  ground.receiveShadow = true;
+  scene.add(ground);
+})();
+
+const colliders = [];
+
+// ---- Arvores
+const trunkGeo = new THREE.CylinderGeometry(0.35, 0.5, 3, 6);
+const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b4a2b });
+const leafGeo = new THREE.ConeGeometry(2.2, 4.5, 7);
+const leafMat = new THREE.MeshLambertMaterial({ color: 0x2f7a34 });
+const leafMat2 = new THREE.MeshLambertMaterial({ color: 0x3d9440 });
+for (let i = 0; i < 130; i++) {
+  const a = Math.random() * Math.PI * 2;
+  const r = 30 + Math.random() * (WORLD_RADIUS - 40);
+  const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  const s = 0.8 + Math.random() * 0.9;
+  const tree = new THREE.Group();
+  const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+  trunk.position.y = 1.5; trunk.castShadow = true;
+  const leaves = new THREE.Mesh(leafGeo, Math.random() > 0.5 ? leafMat : leafMat2);
+  leaves.position.y = 4.6; leaves.castShadow = true;
+  tree.add(trunk, leaves);
+  tree.scale.setScalar(s);
+  tree.position.set(x, terrainHeight(x, z), z);
+  tree.rotation.y = Math.random() * Math.PI * 2;
+  scene.add(tree);
+  colliders.push({ x: x, z: z, r: 1.1 * s });
+}
+
+// ---- Pedras
+const rockGeo = new THREE.DodecahedronGeometry(1, 0);
+const rockMat = new THREE.MeshLambertMaterial({ color: 0x8d8d95 });
+for (let i = 0; i < 30; i++) {
+  const a = Math.random() * Math.PI * 2;
+  const r = 25 + Math.random() * (WORLD_RADIUS - 35);
+  const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  const rock = new THREE.Mesh(rockGeo, rockMat);
+  const s = 0.6 + Math.random() * 1.6;
+  rock.scale.set(s, s * 0.7, s);
+  rock.position.set(x, terrainHeight(x, z) + s * 0.2, z);
+  rock.rotation.set(Math.random(), Math.random(), Math.random());
+  rock.castShadow = true;
+  scene.add(rock);
+  if (s > 1) colliders.push({ x: x, z: z, r: s });
+}
+
+// ---- Castelo (torre do bruxo)
+let castleGroup = null;
+(function buildCastle() {
+  const cx = 0, cz = -120;
+  const g = new THREE.Group();
+  const wallMat = new THREE.MeshLambertMaterial({ color: 0x9a8f86 });
+  const roofMat = new THREE.MeshLambertMaterial({ color: 0x513a6e });
+  const baseY = terrainHeight(cx, cz);
+
+  const plat = new THREE.Mesh(new THREE.CylinderGeometry(18, 20, 2, 24), wallMat);
+  plat.position.y = 1; plat.receiveShadow = true; plat.castShadow = true;
+  g.add(plat);
+
+  const mainTower = new THREE.Mesh(new THREE.CylinderGeometry(5, 6, 22, 12), wallMat);
+  mainTower.position.y = 13; mainTower.castShadow = true;
+  g.add(mainTower);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(6.5, 8, 12), roofMat);
+  roof.position.y = 28; roof.castShadow = true;
+  g.add(roof);
+
+  [-1, 1].forEach(function (s) {
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 3, 14, 10), wallMat);
+    t.position.set(s * 9, 8, 4); t.castShadow = true;
+    g.add(t);
+    const tr = new THREE.Mesh(new THREE.ConeGeometry(3.2, 5, 10), roofMat);
+    tr.position.set(s * 9, 17.5, 4); tr.castShadow = true;
+    g.add(tr);
+  });
+
+  const flagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 4, 6), new THREE.MeshLambertMaterial({ color: 0x333333 }));
+  flagPole.position.y = 33; g.add(flagPole);
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.4), new THREE.MeshBasicMaterial({ color: 0x7a3fd4, side: THREE.DoubleSide }));
+  flag.position.set(1.25, 34, 0); g.add(flag);
+  g.userData.flag = flag;
+
+  g.position.set(cx, baseY, cz);
+  scene.add(g);
+  castleGroup = g;
+  colliders.push({ x: cx, z: cz, r: 6.5 });
+  colliders.push({ x: cx - 9, z: cz + 4, r: 3 });
+  colliders.push({ x: cx + 9, z: cz + 4, r: 3 });
+})();
+
+// ---- Vilarejo
+const houseWalls = new THREE.MeshLambertMaterial({ color: 0xd9c9a8 });
+const houseRoof = new THREE.MeshLambertMaterial({ color: 0xa84a32 });
+function makeHouse(x, z, rot) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(6, 3.4, 5), houseWalls);
+  body.position.y = 1.7; body.castShadow = true; body.receiveShadow = true;
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(4.6, 2.6, 4), houseRoof);
+  roof.position.y = 4.6; roof.rotation.y = Math.PI / 4; roof.castShadow = true;
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.2), new THREE.MeshLambertMaterial({ color: 0x5a3a1e }));
+  door.position.set(0, 1.1, 2.51);
+  g.add(body, roof, door);
+  g.position.set(x, terrainHeight(x, z), z);
+  g.rotation.y = rot;
+  scene.add(g);
+  colliders.push({ x: x, z: z, r: 4.2 });
+}
+makeHouse(-14, 8, 0.5);
+makeHouse(14, 10, -0.6);
+makeHouse(-10, -16, 2.2);
+makeHouse(16, -12, -2.4);
+
+// ---- Portal da Arena
+const portal = new THREE.Group();
+const portalRing = new THREE.Mesh(
+  new THREE.TorusGeometry(2.4, 0.28, 12, 40),
+  new THREE.MeshBasicMaterial({ color: 0x9a4dff })
+);
+portalRing.position.y = 2.8;
+const portalCore = new THREE.Mesh(
+  new THREE.CircleGeometry(2.15, 32),
+  new THREE.MeshBasicMaterial({ color: 0x3a1060, transparent: true, opacity: 0.75, side: THREE.DoubleSide })
+);
+portalCore.position.y = 2.8;
+const portalBase = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.2, 0.4, 16), new THREE.MeshLambertMaterial({ color: 0x3d2b5e }));
+portalBase.position.y = 0.2;
+portal.add(portalRing, portalCore, portalBase);
+portal.position.set(-2, terrainHeight(-2, 26), 26);
+scene.add(portal);
+colliders.push({ x: portal.position.x, z: portal.position.z, r: 0.6 });
+
+// ---- Bau
+const chest = new THREE.Group();
+const chestBody = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.8, 1), new THREE.MeshLambertMaterial({ color: 0x7a4f22 }));
+chestBody.position.y = 0.4;
+const chestLid = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.4, 1), new THREE.MeshLambertMaterial({ color: 0x8f5c2a }));
+chestLid.geometry.translate(0, 0, 0.5);
+chestLid.position.set(0, 0.95, -0.5);
+chest.add(chestBody, chestLid);
+chest.position.set(9, terrainHeight(9, 20), 20);
+chest.rotation.y = -0.8;
+scene.add(chest);
+let chestOpened = false;
+colliders.push({ x: chest.position.x, z: chest.position.z, r: 1 });
+
+// ---- Mercador (NPC estilo Dragon Quest)
+const merchant = new THREE.Group();
+(function buildMerchant() {
+  const robe = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.8, 10), new THREE.MeshLambertMaterial({ color: 0x1f7a4d }));
+  robe.position.y = 0.9;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 12), new THREE.MeshLambertMaterial({ color: 0xe8b98a }));
+  head.position.y = 2.0;
+  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.7, 10), new THREE.MeshLambertMaterial({ color: 0x14503a }));
+  hat.position.y = 2.45;
+  merchant.add(robe, head, hat);
+  merchant.position.set(5, terrainHeight(5, 6), 6);
+  scene.add(merchant);
+})();
+colliders.push({ x: merchant.position.x, z: merchant.position.z, r: 0.8 });
+
+// ---- Nuvens
+const clouds = [];
+const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+for (let i = 0; i < 14; i++) {
+  const c = new THREE.Group();
+  for (let j = 0; j < 3 + Math.floor(Math.random() * 3); j++) {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(4 + Math.random() * 5, 8, 6), cloudMat);
+    puff.position.set(j * 5 - 5, Math.random() * 2, Math.random() * 4 - 2);
+    puff.scale.y = 0.5;
+    c.add(puff);
+  }
+  c.position.set(Math.random() * 500 - 250, 60 + Math.random() * 30, Math.random() * 500 - 250);
+  scene.add(c);
+  clouds.push(c);
+}
+
+// ============================================================
+//  ARENA (Jogos Vorazes)
+// ============================================================
+const arenaGroup = new THREE.Group();
+arenaGroup.position.copy(ARENA_OFFSET);
+arenaGroup.visible = false;
+scene.add(arenaGroup);
+
+const ARENA_RADIUS = 95;
+(function buildArena() {
+  const floor = new THREE.Mesh(
+    new THREE.CircleGeometry(ARENA_RADIUS + 8, 64),
+    new THREE.MeshLambertMaterial({ color: 0x8a7a4d })
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  arenaGroup.add(floor);
+
+  const cornu = new THREE.Mesh(
+    new THREE.ConeGeometry(6, 12, 20, 1, true),
+    new THREE.MeshPhongMaterial({ color: 0xd4af37, side: THREE.DoubleSide, shininess: 80 })
+  );
+  cornu.rotation.z = Math.PI / 2.6;
+  cornu.position.y = 4;
+  cornu.castShadow = true;
+  arenaGroup.add(cornu);
+  colliders.push({ x: ARENA_OFFSET.x, z: ARENA_OFFSET.z, r: 5, arena: true });
+
+  const crateMat = new THREE.MeshLambertMaterial({ color: 0x8a6a3a });
+  for (let i = 0; i < 14; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const r = 8 + Math.random() * 40;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const crate = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), crateMat);
+    crate.position.set(x, 1, z);
+    crate.rotation.y = Math.random();
+    crate.castShadow = true;
+    arenaGroup.add(crate);
+    colliders.push({ x: ARENA_OFFSET.x + x, z: ARENA_OFFSET.z + z, r: 1.6, arena: true });
+  }
+  for (let j = 0; j < 20; j++) {
+    const a2 = Math.random() * Math.PI * 2;
+    const r2 = 20 + Math.random() * 65;
+    const x2 = Math.cos(a2) * r2, z2 = Math.sin(a2) * r2;
+    const rock = new THREE.Mesh(rockGeo, rockMat);
+    const s = 1 + Math.random() * 2.5;
+    rock.scale.set(s, s * 0.7, s);
+    rock.position.set(x2, s * 0.2, z2);
+    rock.castShadow = true;
+    arenaGroup.add(rock);
+    colliders.push({ x: ARENA_OFFSET.x + x2, z: ARENA_OFFSET.z + z2, r: s, arena: true });
+  }
+
+  const wall = new THREE.Mesh(
+    new THREE.CylinderGeometry(ARENA_RADIUS + 8, ARENA_RADIUS + 8, 26, 64, 1, true),
+    new THREE.MeshLambertMaterial({ color: 0x3a3230, side: THREE.DoubleSide })
+  );
+  wall.position.y = 13;
+  arenaGroup.add(wall);
+})();
+
+const zoneMesh = new THREE.Mesh(
+  new THREE.CylinderGeometry(1, 1, 40, 64, 1, true),
+  new THREE.MeshBasicMaterial({ color: 0xff3344, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
+);
+zoneMesh.visible = false;
+arenaGroup.add(zoneMesh);
+
+// ============================================================
+//  PLAYER
+// ============================================================
+const player = {
+  pos: new THREE.Vector3(0, 0, 6),
+  vy: 0,
+  onGround: true,
+  yawModel: 0,
+  hp: 100, maxHp: 100,
+  mp: 100, maxMp: 100,
+  xp: 0, level: 1,
+  gold: 30, potions: 1,
+  attackCd: 0, swingT: 0,
+  invuln: 0,
+  dead: false,
+  inArena: false,
+  kills: 0
+};
+
+const playerMesh = new THREE.Group();
+(function buildPlayerMesh() {
+  const robe = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.5, 12), new THREE.MeshLambertMaterial({ color: 0x5a2ea6 }));
+  robe.position.y = 0.75; robe.castShadow = true;
+  const chest2 = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.38, 0.7, 10), new THREE.MeshLambertMaterial({ color: 0x6d3bc4 }));
+  chest2.position.y = 1.55; chest2.castShadow = true;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 14), new THREE.MeshLambertMaterial({ color: 0xe8b98a }));
+  head.position.y = 2.1; head.castShadow = true;
+  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.9, 12), new THREE.MeshLambertMaterial({ color: 0x3a1a6e }));
+  hat.position.y = 2.65; hat.castShadow = true;
+  const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.06, 14), new THREE.MeshLambertMaterial({ color: 0x3a1a6e }));
+  hatBrim.position.y = 2.28;
+  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.08, 8, 14), new THREE.MeshLambertMaterial({ color: 0xb03030 }));
+  scarf.position.y = 1.82; scarf.rotation.x = Math.PI / 2;
+
+  const armGeo = new THREE.BoxGeometry(0.16, 0.7, 0.16);
+  armGeo.translate(0, -0.3, 0);
+  const armMat = new THREE.MeshLambertMaterial({ color: 0x5a2ea6 });
+  const armR = new THREE.Mesh(armGeo, armMat);
+  armR.position.set(0.42, 1.45, 0);
+  const armL = new THREE.Mesh(armGeo, armMat);
+  armL.position.set(-0.42, 1.45, 0);
+  const wand = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 6), new THREE.MeshLambertMaterial({ color: 0x2b1a10 }));
+  wand.position.set(0, -0.62, 0.1);
+  wand.rotation.x = Math.PI / 2;
+  armR.add(wand);
+
+  playerMesh.userData.armR = armR;
+  playerMesh.userData.armL = armL;
+  playerMesh.add(robe, chest2, head, hat, hatBrim, scarf, armR, armL);
+})();
+
+const shieldMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(1.4, 20, 16),
+  new THREE.MeshBasicMaterial({ color: 0x66ccff, transparent: true, opacity: 0.28, side: THREE.DoubleSide })
+);
+shieldMesh.visible = false;
+playerMesh.add(shieldMesh);
+scene.add(playerMesh);
+
+function groundHeightAt(x, z) {
+  if (player.inArena) return 0;
+  return terrainHeight(x, z);
+}
+
+// ============================================================
+//  HP BARS / TEXTOS / PARTICULAS
+// ============================================================
+function makeHpBar(width) {
+  const group = new THREE.Group();
+  const bg = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x220000 }));
+  bg.scale.set(width, 0.14, 1);
+  const fg = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x33dd44 }));
+  fg.scale.set(width, 0.11, 1);
+  fg.position.z = 0.01;
+  group.add(bg, fg);
+  group.userData = { fg: fg, width: width };
+  return group;
+}
+function updateHpBar(bar, hp, maxHp) {
+  const r = Math.max(0, hp / maxHp);
+  bar.userData.fg.scale.x = bar.userData.width * r;
+  bar.userData.fg.material.color.setHex(r > 0.5 ? 0x33dd44 : (r > 0.25 ? 0xddbb22 : 0xdd3333));
+}
+
+function makeTextSprite(text, color, scale) {
+  const cv = document.createElement('canvas');
+  cv.width = 256; cv.height = 64;
+  const ctx = cv.getContext('2d');
+  ctx.font = 'bold 40px Segoe UI, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+  ctx.strokeText(text, 128, 32);
+  ctx.fillStyle = color || '#fff';
+  ctx.fillText(text, 128, 32);
+  const tex = new THREE.CanvasTexture(cv);
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  spr.scale.set(scale || 2.2, (scale || 2.2) / 4, 1);
+  return spr;
+}
+
+const floaters = [];
+function floatText(pos, text, color, scale) {
+  const spr = makeTextSprite(text, color, scale || 2);
+  spr.position.copy(pos);
+  scene.add(spr);
+  floaters.push({ spr: spr, life: 1 });
+  if (floaters.length > 30) { const f = floaters.shift(); scene.remove(f.spr); }
+}
+
+const particles = [];
+const particleGeo = new THREE.SphereGeometry(0.09, 6, 5);
+function burst(pos, color, n, speed) {
+  for (let i = 0; i < (n || 10); i++) {
+    const m = new THREE.Mesh(particleGeo, new THREE.MeshBasicMaterial({ color: color }));
+    m.position.copy(pos);
+    const v = new THREE.Vector3((Math.random() - 0.5) * 2, Math.random() * 1.5, (Math.random() - 0.5) * 2)
+      .normalize().multiplyScalar((speed || 6) * (0.5 + Math.random()));
+    scene.add(m);
+    particles.push({ m: m, v: v, life: 0.5 + Math.random() * 0.3 });
+  }
+  if (particles.length > 250) {
+    const excess = particles.splice(0, particles.length - 250);
+    excess.forEach(function (p) { scene.remove(p.m); });
+  }
+}
+
+// ============================================================
+//  INIMIGOS: SLIMES (estilo Dragon Quest)
+// ============================================================
+const slimes = [];
+const slimeBodyGeo = new THREE.SphereGeometry(0.7, 14, 12);
+const slimeEyeGeo = new THREE.SphereGeometry(0.09, 8, 8);
+const slimeEyeMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
+function spawnSlime(x, z) {
+  const g = new THREE.Group();
+  const color = [0x3fae4a, 0x2f8ac0, 0xc0392b, 0xba9a3a][Math.floor(Math.random() * 4)];
+  const body = new THREE.Mesh(slimeBodyGeo, new THREE.MeshLambertMaterial({ color: color }));
+  body.position.y = 0.55; body.scale.y = 0.8; body.castShadow = true;
+  const e1 = new THREE.Mesh(slimeEyeGeo, slimeEyeMat); e1.position.set(-0.2, 0.7, 0.55);
+  const e2 = new THREE.Mesh(slimeEyeGeo, slimeEyeMat); e2.position.set(0.2, 0.7, 0.55);
+  const bar = makeHpBar(1.2);
+  bar.position.y = 1.6; bar.visible = false;
+  g.add(body, e1, e2, bar);
+  g.position.set(x, terrainHeight(x, z), z);
+  scene.add(g);
+  const hp = 30 + player.level * 6;
+  slimes.push({
+    mesh: g, body: body, bar: bar, hp: hp, maxHp: hp,
+    home: new THREE.Vector3(x, 0, z),
+    target: new THREE.Vector3(x, 0, z),
+    think: 0, hitCd: 0, slow: 0, alive: true, respawn: 0,
+    lastHitByPlayer: false
+  });
+}
+for (let i = 0; i < 14; i++) {
+  const a = Math.random() * Math.PI * 2;
+  const r = 25 + Math.random() * (WORLD_RADIUS - 50);
+  spawnSlime(Math.cos(a) * r, Math.sin(a) * r);
+}
+
+// ============================================================
+//  TRIBUTOS DA ARENA (IA)
+// ============================================================
+const TRIBUTE_NAMES = ['Kael', 'Mira', 'Thorn', 'Lyra', 'Dax', 'Vera', 'Orin'];
+const TRIBUTE_COLORS = [0xc0392b, 0x2980b9, 0x27ae60, 0x8e44ad, 0xd35400, 0x16a085, 0x7f8c8d];
+const tributes = [];
+
+function spawnTribute(name, color, x, z) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 0.9, 6, 12), new THREE.MeshLambertMaterial({ color: color }));
+  body.position.y = 1.05; body.castShadow = true;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), new THREE.MeshLambertMaterial({ color: 0xe8b98a }));
+  head.position.y = 1.95;
+  const nameTag = makeTextSprite(name, '#ffd76a', 1.6);
+  nameTag.position.y = 2.6;
+  const bar = makeHpBar(1.4);
+  bar.position.y = 2.35;
+  g.add(body, head, nameTag, bar);
+  g.position.set(ARENA_OFFSET.x + x, 0, ARENA_OFFSET.z + z);
+  scene.add(g);
+  tributes.push({
+    mesh: g, bar: bar, name: name,
+    hp: 90, maxHp: 90,
+    targetObj: null, targetIsPlayer: false,
+    wander: new THREE.Vector3(x, 0, z),
+    think: 0, hitCd: 0, slow: 0, alive: true,
+    lastHitByPlayer: false
+  });
+}
+
+// ============================================================
+//  PROJETEIS
+// ============================================================
+const projectiles = [];
+function castProjectile(kind, from, dir) {
+  const cfg = kind === 'fire'
+    ? { color: 0xff5522, speed: 34, dmg: 35, radius: 0.3 }
+    : { color: 0x8ad8ff, speed: 30, dmg: 15, radius: 0.28 };
+  const mesh = new THREE.Mesh(
+    new THREE.SphereGeometry(cfg.radius, 10, 8),
+    new THREE.MeshBasicMaterial({ color: cfg.color })
+  );
+  const glow = new THREE.Mesh(
+    new THREE.SphereGeometry(cfg.radius * 2.2, 10, 8),
+    new THREE.MeshBasicMaterial({ color: cfg.color, transparent: true, opacity: 0.3 })
+  );
+  mesh.add(glow);
+  mesh.position.copy(from);
+  scene.add(mesh);
+  projectiles.push({ mesh: mesh, vel: dir.clone().multiplyScalar(cfg.speed), dmg: cfg.dmg, color: cfg.color, kind: kind, life: 3 });
+}
+
+// ============================================================
+//  INPUT
+// ============================================================
+const keys = {};
+let camYaw = Math.PI, camPitch = 0.35;
+let started = false, pointerLocked = false;
+
+document.addEventListener('keydown', function (e) {
+  if (!started) return;
+  keys[e.code] = true;
+  if (e.code === 'Space') e.preventDefault();
+  if (e.repeat) return;
+  if (e.code === 'KeyF') meleeAttack();
+  if (e.code === 'Digit1') castSpell('fire');
+  if (e.code === 'Digit2') castSpell('ice');
+  if (e.code === 'Digit3') castSpell('shield');
+  if (e.code === 'Digit4') castSpell('heal');
+  if (e.code === 'KeyQ') drinkPotion();
+  if (e.code === 'KeyE') interact();
+});
+document.addEventListener('keyup', function (e) { keys[e.code] = false; });
+
+document.addEventListener('mousemove', function (e) {
+  if (!pointerLocked) return;
+  camYaw -= e.movementX * 0.0025;
+  camPitch += e.movementY * 0.0022;
+  camPitch = Math.max(-0.15, Math.min(1.25, camPitch));
+});
+document.addEventListener('mousedown', function (e) {
+  if (started && pointerLocked && e.button === 0) meleeAttack();
+});
+document.addEventListener('pointerlockchange', function () {
+  pointerLocked = document.pointerLockElement === renderer.domElement;
+  document.getElementById('clickHint').style.display = (started && !pointerLocked) ? 'flex' : 'none';
+});
+renderer.domElement.addEventListener('click', function () {
+  if (started && !pointerLocked) renderer.domElement.requestPointerLock();
+});
+
+// ============================================================
+//  HUD
+// ============================================================
+function el(id) { return document.getElementById(id); }
+function log(msg, big) {
+  var logEl = el('log');
+  var d = document.createElement('div');
+  d.className = 'msg' + (big ? ' big' : '');
+  d.textContent = msg;
+  logEl.appendChild(d);
+  while (logEl.children.length > 6) logEl.removeChild(logEl.firstChild);
+  setTimeout(function () {
+    d.style.transition = 'opacity 1s'; d.style.opacity = '0';
+    setTimeout(function () { if (d.parentNode) d.remove(); }, 1000);
+  }, 6000);
+}
+function xpNeeded() { return player.level * 100; }
+function updateHUD() {
+  el('hpFill').style.width = Math.max(0, player.hp / player.maxHp * 100) + '%';
+  el('mpFill').style.width = Math.max(0, player.mp / player.maxMp * 100) + '%';
+  el('xpFill').style.width = Math.min(100, player.xp / xpNeeded() * 100) + '%';
+  el('lvlTxt').textContent = player.level;
+  el('goldTxt').textContent = player.gold;
+  el('potTxt').textContent = player.potions;
+  el('slot1').classList.toggle('cooldown', player.mp < 15);
+  el('slot2').classList.toggle('cooldown', player.mp < 20);
+  el('slot3').classList.toggle('cooldown', player.mp < 30);
+  el('slot4').classList.toggle('cooldown', player.mp < 25);
+}
+
+function gainXp(amount) {
+  player.xp += amount;
+  while (player.xp >= xpNeeded()) {
+    player.xp -= xpNeeded();
+    player.level++;
+    player.maxHp += 20; player.maxMp += 10;
+    player.hp = player.maxHp; player.mp = player.maxMp;
+    log('\u2b50 Subiu para o nivel ' + player.level + '! HP e MP restaurados!', true);
+    sfxLevel();
+    burst(playerMesh.position.clone().add(new THREE.Vector3(0, 1.5, 0)), 0xffd700, 24, 8);
+  }
+  updateHUD();
+}
+
+// ============================================================
+//  COMBATE
+// ============================================================
+function playerAttackDamage() { return 15 + player.level * 3; }
+
+function meleeAttack() {
+  if (player.dead || player.attackCd > 0) return;
+  player.attackCd = 0.5;
+  player.swingT = 0.3;
+  sfx(300, 0.08, 'square', 0.06, 150);
+
+  const fwd = new THREE.Vector3(Math.sin(player.yawModel), 0, Math.cos(player.yawModel));
+  let hitSomething = false;
+
+  const tryHit = function (list) {
+    list.forEach(function (e) {
+      if (!e.alive) return;
+      const d = e.mesh.position.distanceTo(player.pos);
+      if (d < 3.0) {
+        const dir = new THREE.Vector3().subVectors(e.mesh.position, player.pos).setY(0).normalize();
+        if (dir.dot(fwd) > 0.25) {
+          damageEntity(e, playerAttackDamage(), true);
+          hitSomething = true;
+        }
+      }
+    });
+  };
+  tryHit(slimes);
+  tryHit(tributes);
+  if (hitSomething) sfxHit();
+}
+
+function damageEntity(e, dmg, byPlayer) {
+  if (!e.alive) return;
+  e.hp -= dmg;
+  e.lastHitByPlayer = !!byPlayer;
+  if (e.bar) { e.bar.visible = true; updateHpBar(e.bar, e.hp, e.maxHp); }
+  const headPos = e.mesh.position.clone().add(new THREE.Vector3(0, 2.6, 0));
+  floatText(headPos, '-' + Math.round(dmg), byPlayer ? '#ffd76a' : '#ff8888');
+  if (byPlayer) burst(headPos, 0xffaa33, 6, 4);
+  if (e.hp <= 0) killEntity(e);
+}
+
+function killEntity(e) {
+  e.alive = false;
+  e.mesh.visible = false;
+  burst(e.mesh.position.clone().add(new THREE.Vector3(0, 1, 0)), 0xffffff, 16, 7);
+  const isTribute = tributes.indexOf(e) !== -1;
+
+  if (isTribute) {
+    log('\u2694\uFE0F ' + e.name + ' foi eliminado dos Jogos!');
+    updateArenaInfo();
+    if (e.lastHitByPlayer) { gainXp(120); player.kills++; }
+    checkVictory();
+  } else {
+    if (e.lastHitByPlayer) {
+      gainXp(40);
+      if (Math.random() < 0.35) {
+        player.potions++;
+        log('🧪 O slime dropou uma pocao!');
+        sfxPick();
+      }
+      player.gold += Math.floor(5 + Math.random() * 10);
+    }
+    e.respawn = 20;
+  }
+  updateHUD();
+}
+
+function damagePlayer(dmg, sourcePos) {
+  if (player.dead || player.invuln > 0) return;
+  player.hp -= dmg;
+  sfxHurt();
+  floatText(playerMesh.position.clone().add(new THREE.Vector3(0, 2.4, 0)), '-' + Math.round(dmg), '#ff5555');
+  if (sourcePos) {
+    const kb = new THREE.Vector3().subVectors(player.pos, sourcePos).setY(0).normalize().multiplyScalar(2);
+    player.pos.add(kb);
+  }
+  updateHUD();
+  if (player.hp <= 0) {
+    player.hp = 0;
+    playerDeath();
+  }
+}
+
+function playerDeath() {
+  player.dead = true;
+  const inArena = player.inArena;
+  el('deathMsg').textContent = inArena
+    ? 'Voce foi eliminado dos Jogos Vorazes... no ' + aliveCount() + 'o lugar.'
+    : 'As criaturas do vale te venceram desta vez...';
+  el('deathScreen').style.display = 'flex';
+  if (document.exitPointerLock) document.exitPointerLock();
+  setTimeout(function () {
+    el('deathScreen').style.display = 'none';
+    if (inArena) exitArena(false);
+    player.pos.set(0, 0, 6);
+    player.vy = 0;
+    player.hp = Math.floor(player.maxHp / 2);
+    player.mp = player.maxMp;
+    player.dead = false;
+    camYaw = Math.PI;
+    updateHUD();
+    log('\u2728 Voce despertou no vilarejo. Descanse... e tente de novo!');
+  }, 3200);
+}
+
+// ============================================================
+//  MAGIAS
+// ============================================================
+function castSpell(kind) {
+  if (player.dead) return;
+  var costs = { fire: 15, ice: 20, shield: 30, heal: 25 };
+  if (player.mp < costs[kind]) { log('Mana insuficiente!', true); return; }
+
+  if (kind === 'fire' || kind === 'ice') {
+    player.mp -= costs[kind];
+    var dir = new THREE.Vector3();
+    camera.getWorldDirection(dir);
+    var from = player.pos.clone().add(new THREE.Vector3(0, 1.6, 0)).add(dir.clone().multiplyScalar(0.8));
+    castProjectile(kind, from, dir);
+    sfxCast();
+  } else if (kind === 'shield') {
+    player.mp -= costs[kind];
+    player.invuln = 6;
+    shieldMesh.visible = true;
+    log('🛡 Protego! Escudo ativo por 6s.');
+    sfxHeal();
+  } else if (kind === 'heal') {
+    if (player.hp >= player.maxHp) { log('Vida ja esta cheia.'); return; }
+    player.mp -= costs[kind];
+    player.hp = Math.min(player.maxHp, player.hp + 40);
+    floatText(playerMesh.position.clone().add(new THREE.Vector3(0, 2.4, 0)), '+40', '#6cff8a');
+    sfxHeal();
+    burst(playerMesh.position.clone().add(new THREE.Vector3(0, 1.5, 0)), 0x6cff8a, 12, 4);
+  }
+  updateHUD();
+}
+
+function drinkPotion() {
+  if (player.dead) return;
+  if (player.potions <= 0) { log('Sem pocoes! Compre com o mercador (E).', true); return; }
+  if (player.hp >= player.maxHp) { log('Vida ja esta cheia.'); return; }
+  player.potions--;
+  player.hp = Math.min(player.maxHp, player.hp + 50);
+  floatText(playerMesh.position.clone().add(new THREE.Vector3(0, 2.4, 0)), '+50', '#6cff8a');
+  sfxHeal();
+  log('🧪 Voce bebeu uma pocao. +50 HP');
+  updateHUD();
+}
+
+// ============================================================
+//  INTERACAO
+// ============================================================
+var promptAction = null;
+function updatePrompt() {
+  var promptEl = el('prompt');
+  promptAction = null;
+  if (player.inArena || player.dead) { promptEl.style.display = 'none'; return; }
+
+  var dPortal = player.pos.distanceTo(portal.position);
+  var dMerchant = player.pos.distanceTo(merchant.position);
+  var dChest = player.pos.distanceTo(chest.position);
+
+  if (dPortal < 5) {
+    promptAction = 'portal';
+    promptEl.innerHTML = '<b>[E]</b> Entrar na Arena dos Jogos Vorazes';
+  } else if (dMerchant < 3.5) {
+    promptAction = 'merchant';
+    promptEl.innerHTML = '<b>[E]</b> Comprar pocao — 20 moedas';
+  } else if (!chestOpened && dChest < 3) {
+    promptAction = 'chest';
+    promptEl.innerHTML = '<b>[E]</b> Abrir bau antigo';
+  }
+  promptEl.style.display = promptAction ? 'block' : 'none';
+}
+
+function interact() {
+  if (promptAction === 'portal') {
+    enterArena();
+  } else if (promptAction === 'merchant') {
+    if (player.gold >= 20) {
+      player.gold -= 20; player.potions++;
+      log('🧙 Mercador: "Boa sorte, jovem bruxo!" (+1 pocao)');
+      sfxPick();
+    } else {
+      log('🧙 Mercador: "Volte com 20 moedas de ouro, jovem."');
+    }
+    updateHUD();
+  } else if (promptAction === 'chest') {
+    chestOpened = true;
+    chestLid.rotation.x = -1.8;
+    chestLid.position.z = 0.2;
+    player.gold += 50; player.potions += 2;
+    log('🎁 Bau aberto! +50 moedas, +2 pocoes!', true);
+    sfxPick();
+    burst(chest.position.clone().add(new THREE.Vector3(0, 1, 0)), 0xffd700, 20, 6);
+    updateHUD();
+  }
+}
+
+// ============================================================
+//  ARENA: ENTRAR / SAIR / VITORIA
+// ============================================================
+var zoneRadius = ARENA_RADIUS;
+var zoneTick = 0;
+var arenaTime = 0;
+var ZONE_GRACE = 20;
+var ZONE_SHRINK_TIME = 150;
+var ZONE_MIN = 12;
+
+function aliveCount() {
+  var n = 1;
+  tributes.forEach(function (t) { if (t.alive) n++; });
+  return n;
+}
+
+function updateArenaInfo() {
+  if (!player.inArena) return;
+  el('arenaSub').textContent = 'Vivos: ' + aliveCount() + ' \u00b7 Zona: ' + Math.round(zoneRadius) + 'm';
+}
+
+function enterArena() {
+  player.inArena = true;
+  arenaGroup.visible = true;
+  zoneMesh.visible = true;
+  zoneRadius = ARENA_RADIUS;
+  zoneTick = 0;
+  arenaTime = 0;
+  player.pos.set(ARENA_OFFSET.x, 0, ARENA_OFFSET.z + 20);
+  player.vy = 0;
+
+  for (var i = tributes.length - 1; i >= 0; i--) scene.remove(tributes[i].mesh);
+  tributes.length = 0;
+  for (var j = 0; j < TRIBUTE_NAMES.length; j++) {
+    var a = (j / TRIBUTE_NAMES.length) * Math.PI * 2;
+    spawnTribute(TRIBUTE_NAMES[j], TRIBUTE_COLORS[j], Math.cos(a) * 14, Math.sin(a) * 14);
+  }
+
+  el('arenaInfo').style.display = 'block';
+  updateArenaInfo();
+  log('🔥 Bem-vindo a Arena! 8 tributos entram. So 1 sai.', true);
+  log('\u26A0\uFE0F A cupula de fogo comeca a fechar em ' + ZONE_GRACE + ' segundos...');
+  sfxLevel();
+}
+
+function exitArena(victory) {
+  player.inArena = false;
+  arenaGroup.visible = false;
+  zoneMesh.visible = false;
+  el('arenaInfo').style.display = 'none';
+  for (var i = tributes.length - 1; i >= 0; i--) scene.remove(tributes[i].mesh);
+  tributes.length = 0;
+  player.pos.set(0, 0, 6);
+  player.vy = 0;
+  if (victory) {
+    gainXp(300);
+    player.gold += 100;
+    player.potions += 3;
+    log('👑 Voce voltou ao vale como VICTOR dos Jogos Vorazes!', true);
+  }
+  updateHUD();
+}
+
+function checkVictory() {
+  if (!player.inArena) return;
+  var allDead = tributes.every(function (t) { return !t.alive; });
+  if (allDead) {
+    el('victoryScreen').style.display = 'flex';
+    sfxLevel();
+    setTimeout(function () {
+      el('victoryScreen').style.display = 'none';
+      exitArena(true);
+    }, 4000);
+  }
+}
+
+// ============================================================
+//  ATUALIZACOES DE ENTIDADES
+// ============================================================
+function updateSlimes(dt) {
+  var t = performance.now() / 1000;
+  slimes.forEach(function (s) {
+    if (!s.alive) {
+      s.respawn -= dt;
+      if (s.respawn <= 0) {
+        var a = Math.random() * Math.PI * 2;
+        var r = 25 + Math.random() * (WORLD_RADIUS - 50);
+        s.home.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+        s.maxHp = 30 + player.level * 6;
+        s.hp = s.maxHp;
+        s.alive = true;
+        s.mesh.visible = true;
+        s.bar.visible = false;
+        s.mesh.position.set(s.home.x, terrainHeight(s.home.x, s.home.z), s.home.z);
+      }
+      return;
+    }
+    s.think -= dt;
+    s.hitCd -= dt;
+    var pos = s.mesh.position;
+    var dPlayer = pos.distanceTo(player.pos);
+
+    var speed = 2.2;
+    if (!player.inArena && !player.dead && dPlayer < 12) {
+      var dir = new THREE.Vector3().subVectors(player.pos, pos).setY(0).normalize();
+      pos.addScaledVector(dir, speed * 1.6 * dt);
+      if (dPlayer < 1.4 && s.hitCd <= 0) {
+        s.hitCd = 1.2;
+        damagePlayer(6 + player.level, pos);
+      }
+    } else {
+      if (s.think <= 0) {
+        s.think = 2 + Math.random() * 3;
+        s.target.set(s.home.x + (Math.random() - 0.5) * 14, 0, s.home.z + (Math.random() - 0.5) * 14);
+      }
+      var wdir = new THREE.Vector3().subVectors(s.target, pos).setY(0);
+      if (wdir.length() > 0.5) {
+        wdir.normalize();
+        pos.addScaledVector(wdir, speed * dt);
+      }
+    }
+
+    s.body.scale.y = 0.8 + Math.sin(t * 6 + pos.x) * 0.08;
+    s.body.scale.x = s.body.scale.z = 1 - Math.sin(t * 6 + pos.x) * 0.04;
+    pos.y = terrainHeight(pos.x, pos.z);
+    s.mesh.rotation.y = Math.atan2(player.pos.x - pos.x, player.pos.z - pos.z);
+  });
+}
+
+function updateTributes(dt) {
+  if (!player.inArena) return;
+  tributes.forEach(function (t) {
+    if (!t.alive) return;
+    t.think -= dt;
+    t.hitCd -= dt;
+    var pos = t.mesh.position;
+    var localPos = new THREE.Vector3(pos.x - ARENA_OFFSET.x, 0, pos.z - ARENA_OFFSET.z);
+
+    if (t.think <= 0 || t.targetObj === undefined) {
+      t.think = 1.5 + Math.random() * 2;
+      var best = null, bestD = Infinity, bestIsPlayer = false;
+      tributes.forEach(function (o) {
+        if (o === t || !o.alive) return;
+        var d = o.mesh.position.distanceTo(pos);
+        if (d < bestD) { bestD = d; best = o; bestIsPlayer = false; }
+      });
+      if (!player.dead) {
+        var dP = player.pos.distanceTo(pos);
+        if (dP < bestD) { bestD = dP; best = null; bestIsPlayer = true; }
+      }
+      t.targetObj = best;
+      t.targetIsPlayer = bestIsPlayer;
+      if (bestD > 45) {
+        var a2 = Math.random() * Math.PI * 2;
+        var r2 = Math.random() * Math.max(5, zoneRadius - 5);
+        t.wander.set(Math.cos(a2) * r2, 0, Math.sin(a2) * r2);
+      }
+    }
+
+    var targetPos = t.targetIsPlayer ? player.pos : (t.targetObj ? t.targetObj.mesh.position : null);
+    var speed = 4.2 * (t.slow > 0 ? 0.4 : 1);
+    var moving = false;
+
+    if (targetPos) {
+      var d2 = targetPos.distanceTo(pos);
+      if (d2 < 45) {
+        var dir2 = new THREE.Vector3().subVectors(targetPos, pos).setY(0).normalize();
+        if (d2 > 1.9) { pos.addScaledVector(dir2, speed * dt); moving = true; }
+        if (d2 < 2.2 && t.hitCd <= 0) {
+          t.hitCd = 1.1 + Math.random() * 0.5;
+          var dmg2 = 7 + Math.random() * 7;
+          if (t.targetIsPlayer) damagePlayer(dmg2, pos);
+          else damageEntity(t.targetObj, dmg2, false);
+        }
+        t.mesh.rotation.y = Math.atan2(targetPos.x - pos.x, targetPos.z - pos.z);
+      } else {
+        var wdir2 = new THREE.Vector3().subVectors(t.wander, localPos).setY(0);
+        if (wdir2.length() > 1) {
+          wdir2.normalize();
+          pos.addScaledVector(wdir2, speed * 0.7 * dt);
+          moving = true;
+          t.mesh.rotation.y = Math.atan2(wdir2.x, wdir2.z);
+        }
+      }
+    }
+
+    var distC = Math.hypot(pos.x - ARENA_OFFSET.x, pos.z - ARENA_OFFSET.z);
+    if (distC > zoneRadius - 3) {
+      var zdir = new THREE.Vector3(ARENA_OFFSET.x - pos.x, 0, ARENA_OFFSET.z - pos.z).normalize();
+      pos.addScaledVector(zdir, speed * 1.4 * dt);
+    }
+    distC = Math.hypot(pos.x - ARENA_OFFSET.x, pos.z - ARENA_OFFSET.z);
+    if (distC > ARENA_RADIUS - 2) {
+      var lx = pos.x - ARENA_OFFSET.x, lz = pos.z - ARENA_OFFSET.z;
+      var k = (ARENA_RADIUS - 2) / distC;
+      pos.x = ARENA_OFFSET.x + lx * k;
+      pos.z = ARENA_OFFSET.z + lz * k;
+    }
+
+    updateHpBar(t.bar, t.hp, t.maxHp);
+  });
+}
+
+function updateZone(dt) {
+  if (!player.inArena) return;
+  arenaTime += dt;
+  if (arenaTime > ZONE_GRACE) {
+    var t = Math.min(1, (arenaTime - ZONE_GRACE) / ZONE_SHRINK_TIME);
+    zoneRadius = ARENA_RADIUS - (ARENA_RADIUS - ZONE_MIN) * t;
+  }
+  zoneMesh.scale.set(zoneRadius, 1, zoneRadius);
+  zoneMesh.position.y = 20;
+  zoneMesh.material.opacity = 0.15 + Math.sin(performance.now() / 300) * 0.05;
+
+  zoneTick -= dt;
+  var dPlayer = Math.hypot(player.pos.x - ARENA_OFFSET.x, player.pos.z - ARENA_OFFSET.z);
+  if (dPlayer > zoneRadius && zoneTick <= 0) {
+    zoneTick = 1;
+    var dmg = 5 + Math.floor(arenaTime / 30) * 2;
+    damagePlayer(dmg, null);
+    log('🔥 A cupula queima voce! (' + dmg + ' de dano)');
+  }
+  updateArenaInfo();
+}
+
+function updateProjectiles(dt) {
+  for (var i = projectiles.length - 1; i >= 0; i--) {
+    var p = projectiles[i];
+    p.life -= dt;
+    p.mesh.position.addScaledVector(p.vel, dt);
+    if (Math.random() < 0.5) burst(p.mesh.position, p.color, 1, 1);
+
+    var hit = false;
+    var list = player.inArena ? tributes : slimes;
+    for (var j = 0; j < list.length; j++) {
+      var e = list[j];
+      if (!e.alive) continue;
+      var center = e.mesh.position.clone().add(new THREE.Vector3(0, 1, 0));
+      if (p.mesh.position.distanceTo(center) < 1.3) {
+        if (p.kind === 'ice') e.slow = 3;
+        damageEntity(e, p.dmg, true);
+        sfxHit();
+        hit = true;
+        break;
+      }
+    }
+
+    var gy = player.inArena ? 0 : terrainHeight(p.mesh.position.x, p.mesh.position.z);
+    if (hit || p.life <= 0 || p.mesh.position.y < gy) {
+      burst(p.mesh.position, p.color, 12, 5);
+      scene.remove(p.mesh);
+      projectiles.splice(i, 1);
+    }
+  }
+}
+
+function updateEffects(dt) {
+  var i, j;
+  for (i = particles.length - 1; i >= 0; i--) {
+    var p = particles[i];
+    p.life -= dt;
+    p.v.y -= 9 * dt;
+    p.m.position.addScaledVector(p.v, dt);
+    p.m.scale.setScalar(Math.max(0.05, p.life * 2));
+    if (p.life <= 0) { scene.remove(p.m); particles.splice(i, 1); }
+  }
+  for (var j2 = floaters.length - 1; j2 >= 0; j2--) {
+    var f = floaters[j2];
+    f.life -= dt;
+    f.spr.position.y += 1.5 * dt;
+    f.spr.material.opacity = Math.max(0, f.life);
+    if (f.life <= 0) { scene.remove(f.spr); floaters.splice(j2, 1); }
+  }
+
+  portalRing.rotation.z += dt * 1.5;
+  portalRing.rotation.y = Math.sin(performance.now() / 1500) * 0.3;
+  portalCore.material.opacity = 0.6 + Math.sin(performance.now() / 400) * 0.15;
+  if (Math.random() < 0.15) {
+    burst(portal.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3, 0.5 + Math.random() * 4, (Math.random() - 0.5) * 3)), 0x9a4dff, 1, 1);
+  }
+  if (castleGroup) castleGroup.userData.flag.rotation.y = Math.sin(performance.now() / 400) * 0.4;
+  clouds.forEach(function (c, i) {
+    c.position.x += (2 + i * 0.15) * dt;
+    if (c.position.x > 280) c.position.x = -280;
+  });
+
+  if (!player.dead) {
+    player.mp = Math.min(player.maxMp, player.mp + 4 * dt);
+    if (player.invuln > 0) {
+      player.invuln -= dt;
+      shieldMesh.material.opacity = 0.2 + Math.sin(performance.now() / 100) * 0.1;
+      if (player.invuln <= 0) shieldMesh.visible = false;
+    }
+    player.attackCd = Math.max(0, player.attackCd - dt);
+    if (player.swingT > 0) {
+      player.swingT -= dt;
+      var k = player.swingT / 0.3;
+      playerMesh.userData.armR.rotation.x = -Math.sin(k * Math.PI) * 2.4;
+    } else {
+      playerMesh.userData.armR.rotation.x = Math.sin(performance.now() / 300) * 0.1;
+      playerMesh.userData.armL.rotation.x = -Math.sin(performance.now() / 300) * 0.1;
+    }
+    updateHUD();
+  }
+}
+
+// ============================================================
+//  MOVIMENTO DO JOGADOR + CAMERA
+// ============================================================
+function collide(pos) {
+  var i, c, dx, dz, d, min;
+  for (i = 0; i < colliders.length; i++) {
+    c = colliders[i];
+    if (!!c.arena !== player.inArena) continue;
+    dx = pos.x - c.x; dz = pos.z - c.z;
+    d = Math.hypot(dx, dz);
+    min = c.r + 0.5;
+    if (d < min && d > 0.0001) {
+      pos.x = c.x + dx / d * min;
+      pos.z = c.z + dz / d * min;
+    }
+  }
+  if (player.inArena) {
+    var dx2 = pos.x - ARENA_OFFSET.x, dz2 = pos.z - ARENA_OFFSET.z;
+    var d2 = Math.hypot(dx2, dz2);
+    if (d2 > ARENA_RADIUS - 1) {
+      pos.x = ARENA_OFFSET.x + dx2 / d2 * (ARENA_RADIUS - 1);
+      pos.z = ARENA_OFFSET.z + dz2 / d2 * (ARENA_RADIUS - 1);
+    }
+  } else {
+    var d3 = Math.hypot(pos.x, pos.z);
+    if (d3 > WORLD_RADIUS) {
+      pos.x = pos.x / d3 * WORLD_RADIUS;
+      pos.z = pos.z / d3 * WORLD_RADIUS;
+    }
+  }
+}
+
+function updatePlayer(dt) {
+  if (player.dead) return;
+  var run = keys['ShiftLeft'] || keys['ShiftRight'];
+  var speed = run ? 13 : 7.5;
+
+  var mx = 0, mz = 0;
+  if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
+  if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
+  if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+
+  var moving = mx !== 0 || mz !== 0;
+  if (moving) {
+    var len = Math.hypot(mx, mz);
+    mx /= len; mz /= len;
+    var sin = Math.sin(camYaw), cos = Math.cos(camYaw);
+    var wx = mx * cos - mz * sin;
+    var wz = mx * sin + mz * cos;
+    player.pos.x += wx * speed * dt;
+    player.pos.z += wz * speed * dt;
+    player.yawModel = Math.atan2(wx, wz);
+  }
+
+  var ground = groundHeightAt(player.pos.x, player.pos.z);
+  if (keys['Space'] && player.onGround) {
+    player.vy = 9;
+    player.onGround = false;
+  }
+  player.vy -= 25 * dt;
+  player.pos.y += player.vy * dt;
+  if (player.pos.y <= ground) {
+    player.pos.y = ground;
+    player.vy = 0;
+    player.onGround = true;
+  }
+
+  collide(player.pos);
+
+  playerMesh.position.copy(player.pos);
+  var diff = player.yawModel - playerMesh.rotation.y;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  playerMesh.rotation.y += diff * Math.min(1, 12 * dt);
+
+  if (moving && player.onGround) {
+    playerMesh.position.y += Math.abs(Math.sin(performance.now() / 90)) * 0.08;
+  }
+
+  var dist = 7.5;
+  var cx = player.pos.x + Math.sin(camYaw) * Math.cos(camPitch) * dist;
+  var cz = player.pos.z + Math.cos(camYaw) * Math.cos(camPitch) * dist;
+  var cy = player.pos.y + 2 + Math.sin(camPitch) * dist;
+  var camGround = player.inArena ? 0 : terrainHeight(cx, cz);
+  camera.position.set(cx, Math.max(cy, camGround + 0.6), cz);
+  camera.lookAt(player.pos.x, player.pos.y + 1.8, player.pos.z);
+
+  sun.position.set(player.pos.x + 40, player.pos.y + 70, player.pos.z + 30);
+  sun.target.position.copy(player.pos);
+
+  updatePrompt();
+}
+
+// ============================================================
+//  LOOP PRINCIPAL
+// ============================================================
+var last = performance.now();
+function loop() {
+  requestAnimationFrame(loop);
+  var now = performance.now();
+  var dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+
+  if (started) {
+    updatePlayer(dt);
+    updateSlimes(dt);
+    updateTributes(dt);
+    updateZone(dt);
+    updateProjectiles(dt);
+    updateEffects(dt);
+  }
+  renderer.render(scene, camera);
+}
+loop();
+
+// ============================================================
+//  START
+// ============================================================
+document.getElementById('startBtn').addEventListener('click', function () {
+  document.getElementById('introScreen').style.display = 'none';
+  document.getElementById('hud').style.display = 'block';
+  started = true;
+  renderer.domElement.requestPointerLock();
+  updateHUD();
+  log('🧙 Bem-vindo ao Vale de Arcadia, jovem bruxo!');
+  log('\u2694\uFE0F Cace slimes para ganhar XP. O mercador vende pocoes (E).');
+  log('🌌 O portal roxo leva a Arena dos Jogos Vorazes...');
+});
+
+})();
+</script>
+</body>
+</html>
+HTMLPART2
+wc -c /workspace/github__isabelaquercia-source__LAB/index.html
